@@ -9,7 +9,6 @@ from pathlib import Path
 import tkinter as tk
 
 import cv2
-import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
 
@@ -28,7 +27,6 @@ class CameraWidgetApp:
     ]
 
     BOTTOM_BAR_H = 56
-    TOP_BAR_H = 42
     RESIZE_MARGIN = 16
 
     def __init__(self, root: tk.Tk) -> None:
@@ -68,6 +66,7 @@ class CameraWidgetApp:
         self.is_pinned = True
         self.is_mirrored = True
         self.is_hovering = False
+        self._was_hovering = False
         self.menu_open = False
         self.hover_button = None
         self.flash_until = 0.0
@@ -518,7 +517,7 @@ class CameraWidgetApp:
         else:
             self.is_hovering = True
 
-    def _fit_cover_bgr(self, frame: np.ndarray, target_w: int, target_h: int) -> np.ndarray:
+    def _fit_cover_bgr(self, frame, target_w: int, target_h: int):
         src_h, src_w = frame.shape[:2]
         scale = max(target_w / src_w, target_h / src_h)
         resized_w = max(target_w, int(round(src_w * scale)))
@@ -667,7 +666,16 @@ class CameraWidgetApp:
                 new_frame = False
 
         w, h = self.widget_w, self.widget_h
-        need_redraw = new_frame or self.is_hovering or self.menu_open or now < self.toast_until or now < self.flash_until
+        hover_changed = self.is_hovering != self._was_hovering
+        self._was_hovering = self.is_hovering
+        need_redraw = (
+            new_frame
+            or hover_changed
+            or self.is_hovering
+            or self.menu_open
+            or now < self.toast_until
+            or now < self.flash_until
+        )
 
         if need_redraw:
             if frame_to_show is not None:

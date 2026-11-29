@@ -20,13 +20,15 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 
-echo Instalando dependencias...
-".venv\Scripts\pip.exe" install -q -r requirements.txt
+".venv\Scripts\python.exe" -c "import cv2, PIL" >nul 2>nul
 if %errorlevel% neq 0 (
-    echo Falha ao instalar dependencias.
-    pause
-    exit /b 1
+    echo Instalando dependencias...
+    ".venv\Scripts\pip.exe" install -q -r requirements.txt
+    if %errorlevel% neq 0 (
+        echo Falha ao instalar dependencias.
+        pause
+        exit /b 1
+    )
 )
 
-echo Abrindo Camera Windows...
 start "" ".venv\Scripts\pythonw.exe" camera_app.py
