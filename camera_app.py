@@ -27,7 +27,20 @@ class CameraWidgetApp:
     ]
 
     BOTTOM_BAR_H = 56
-    RESIZE_MARGIN = 16
+    RESIZE_EDGE_MARGIN = 8
+    RESIZE_CORNER_MARGIN = 14
+    MIN_WIDTH = 320
+    MIN_HEIGHT = 200
+    RESIZE_CURSORS = {
+        "n": "size_ns",
+        "s": "size_ns",
+        "e": "size_we",
+        "w": "size_we",
+        "nw": "size_nw_se",
+        "se": "size_nw_se",
+        "ne": "size_ne_sw",
+        "sw": "size_ne_sw",
+    }
 
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -75,6 +88,7 @@ class CameraWidgetApp:
 
         # Arrastar / redimensionar
         self._drag_mode = None  # "move" | "resize" | None
+        self._resize_edge = None
         self._drag_start_x = 0
         self._drag_start_y = 0
         self._win_start_x = 0
@@ -182,11 +196,29 @@ class CameraWidgetApp:
         self.root.bind("<Control-T>", lambda e: self.toggle_pin())
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-    def _in_resize_corner(self, x: int, y: int) -> bool:
-        return (
-            x >= self.widget_w - self.RESIZE_MARGIN
-            and y >= self.widget_h - self.RESIZE_MARGIN
-        )
+    def _get_resize_edge(self, x: int, y: int) -> str | None:
+        w, h = self.widget_w, self.widget_h
+        cm = self.RESIZE_CORNER_MARGIN
+        em = self.RESIZE_EDGE_MARGIN
+
+        if x <= cm and y <= cm:
+            return "nw"
+        if x >= w - cm and y <= cm:
+            return "ne"
+        if x <= cm and y >= h - cm:
+            return "sw"
+        if x >= w - cm and y >= h - cm:
+            return "se"
+
+        if y <= em:
+            return "n"
+        if y >= h - em:
+            return "s"
+        if x <= em:
+            return "w"
+        if x >= w - em:
+            return "e"
+        return None
 
     def _hit_test(self, x: int, y: int) -> str | None:
         if not self.is_hovering and not self.menu_open:
@@ -203,8 +235,11 @@ class CameraWidgetApp:
 
         if hit is not None:
             self.canvas.configure(cursor="hand2")
-        elif self._in_resize_corner(event.x, event.y):
-            self.canvas.configure(cursor="size_nw_se")
+            return
+
+        edge = self._get_resize_edge(event.x, event.y)
+        if edge is not None:
+            self.canvas.configure(cursor=self.RESIZE_CURSORS[edge])
         else:
             self.canvas.configure(cursor="fleur")
 
@@ -212,6 +247,7 @@ class CameraWidgetApp:
         hit = self._hit_test(event.x, event.y)
         if hit is not None:
             self._drag_mode = None
+            self._resize_edge = None
             self._handle_button_click(hit, event)
             return
 
@@ -222,31 +258,55 @@ class CameraWidgetApp:
         self._win_start_w = self.widget_w
         self._win_start_h = self.widget_h
 
-        if self._in_resize_corner(event.x, event.y):
+        edge = self._get_resize_edge(event.x, event.y)
+        if edge is not None:
             self._drag_mode = "resize"
+            self._resize_edge = edge
         else:
             self._drag_mode = "move"
+            self._resize_edge = None
 
     def _on_mouse_drag(self, event: tk.Event) -> None:
+        dx = event.x_root - self._drag_start_x
+        dy = event.y_root - self._drag_start_y
+
         if self._drag_mode == "move":
-            dx = event.x_root - self._drag_start_x
-            dy = event.y_root - self._drag_start_y
             self.root.geometry(f"+{self._win_start_x + dx}+{self._win_start_y + dy}")
-        elif self._drag_mode == "resize":
-            dx = event.x_root - self._drag_start_x
-            dy = event.y_root - self._drag_start_y
-            new_w = max(320, self._win_start_w + dx)
-            new_h = max(200, self._win_start_h + dy)
-            if new_w != self.widget_w or new_h != self.widget_h:
+        elif self._drag_mode == "resize" and self._resize_edge:
+            edge = self._resize_edge
+            new_x = self._win_start_x
+            new_y = self._win_start_y
+            new_w = self._win_start_w
+            new_h = self._win_start_h
+
+            if "e" in edge:
+                new_w = max(self.MIN_WIDTH, self._win_start_w + dx)
+            elif "w" in edge:
+                new_w = max(self.MIN_WIDTH, self._win_start_w - dx)
+                new_x = self._win_start_x + (self._win_start_w - new_w)
+
+            if "s" in edge:
+                new_h = max(self.MIN_HEIGHT, self._win_start_h + dy)
+            elif "n" in edge:
+                new_h = max(self.MIN_HEIGHT, self._win_start_h - dy)
+                new_y = self._win_start_y + (self._win_start_h - new_h)
+
+            if (
+                new_w != self.widget_w
+                or new_h != self.widget_h
+                or new_x != self.root.winfo_x()
+                or new_y != self.root.winfo_y()
+            ):
                 self.widget_w = new_w
                 self.widget_h = new_h
-                self.root.geometry(f"{new_w}x{new_h}")
+                self.root.geometry(f"{new_w}x{new_h}+{new_x}+{new_y}")
                 self._overlay_cache_key = None
 
     def _on_mouse_up(self, _event: tk.Event) -> None:
         if self._drag_mode == "resize":
             self._apply_windows_rounded_corners()
         self._drag_mode = None
+        self._resize_edge = None
 
     def _on_right_click(self, event: tk.Event) -> None:
         self._show_settings_menu(event.x_root, event.y_root)

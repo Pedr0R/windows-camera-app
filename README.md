@@ -14,7 +14,7 @@ Passe o mouse sobre a janela para exibir a barra inferior translúcida e os bot�
 - O ícone de galeria à direita mostra quantas fotos existem na pasta e abre o diretório no Explorador de Arquivos.
 - Os botões no canto superior direito fixam a janela no topo ou fecham o widget.
 
-Arraste qualquer ponto livre do vídeo para mover o widget pela tela. Arraste o canto inferior direito para redimensionar.
+Arraste qualquer ponto livre do vídeo para mover o widget pela tela. Arraste qualquer borda ou canto para redimensionar.
 
 ## Atalhos
 
